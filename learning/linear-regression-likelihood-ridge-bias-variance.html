@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Linear regression: likelihood, ridge and the bias–variance split — Li Shuai</title>
-<meta name="description" content="Why least squares is maximum likelihood under Gaussian noise, why the basis functions stop at M−1, what the identity matrix does in the ridge solution, and how prediction error splits into bias², variance and irreducible noise.">
+<title>Linear regression: likelihood, ridge, tuning and the Bayesian view — Li Shuai</title>
+<meta name="description" content="Least squares as maximum likelihood, the identity matrix in ridge, the bias–variance split, choosing λ with validation and cross-validation (and why the winner's score flatters it), the two variances of y, and ridge as a Gaussian prior — including a typo in the λ formula.">
 <meta name="author" content="Li Shuai">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0e14'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='700' fill='%23e8a33d' text-anchor='middle'%3ELS%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -134,21 +134,26 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offs
 
   <div class="kick-row" style="margin-top:1.4rem">
     <time datetime="2026-09-24">2026-09-24</time>
+    <span style="color:var(--fg3);font-size:12px">updated 2026-09-28</span>
     <span class="chip chip-in-progress">in-progress</span>
     <span class="chip chip-cat">machine learning</span>
-    <span style="color:var(--fg3);font-size:12px">regression · maximum-likelihood · ridge · bias-variance · statistics</span>
+    <span style="color:var(--fg3);font-size:12px">regression · maximum-likelihood · ridge · bias-variance · cross-validation · bayesian · statistics</span>
   </div>
 
-  <h1 class="note-title">Linear regression: likelihood, ridge and the bias–variance split</h1>
+  <h1 class="note-title">Linear regression: likelihood, ridge, tuning and the Bayesian view</h1>
 
   <div class="prose">
-    <p>A revision note on the FE5225 regression deck. It covers four questions I had to work
-through line by line, not just nod at: where least squares actually comes from, why the basis
-functions stop at <code>M−1</code>, what the <code>I</code> is doing in the ridge solution, and how
-the prediction error splits into bias, variance and noise.</p>
-    <p>The one-line version: <strong>least squares is maximum likelihood under Gaussian noise; ridge adds
-λ to the diagonal so the solve always works and the weights shrink; and the error at any point is
-bias² + variance + noise you can never remove.</strong></p>
+    <p>A revision note on the FE5225 regression deck, covering the questions I had to work through
+line by line rather than just nod at. Sections 1–4 cover where least squares comes from, why the
+basis functions stop at <code>M−1</code>, what the <code>I</code> is doing in the ridge solution, and how
+the prediction error splits into bias, variance and noise. Sections 5–8 were added on 28 September.
+They cover how λ is actually chosen, why the chosen model's validation score flatters it, why y and
+the noise can share one variance, and where the ridge penalty comes from in Bayesian terms.</p>
+    <p>The one-line version: <strong>least squares is maximum likelihood under Gaussian noise. Ridge adds
+λ to the diagonal, so the solve always works and the weights shrink. The error at any point is
+bias² + variance + noise you can never remove. λ is chosen on data the model was not trained on and
+reported on data that was never used for choosing. The ridge penalty is simply the log of a Gaussian
+prior on the weights.</strong></p>
 
     <h2>1. The likelihood, and why it collapses to least squares</h2>
     <p>Everything starts from one assumption about how the data was generated:</p>
@@ -259,6 +264,140 @@ since <code>E[f̂]</code> means averaging over infinitely many training sets, wh
 ever get one, you cannot compute bias and variance directly. That is why model selection falls to
 <a href="cross-validation-and-oof.html">cross-validation</a>.</p>
 
+    <h2>5. Choosing λ: validation, test and cross-validation</h2>
+    <p>λ, like the polynomial order M, is a <strong>hyperparameter</strong>: it is fixed before training, while
+training finds the weights w. You cannot choose λ by training error. Plain least squares minimises
+training error by definition, so λ = 0 always wins there. It has to be chosen on data the model did not
+see.</p>
+
+    <h3>What the loop actually does</h3>
+    <p>I had pictured cross-validation as going fold by fold and checking whether the model is "good
+enough" on each. That is not it. No single fold gives a verdict; each only produces a number. The
+example below uses the deck's own setup, sin(2πx) plus noise with σ = 0.3, a degree-9 polynomial with a
+ridge penalty, and 60 points in all.</p>
+    <ol>
+    <li><strong>Lock the test set away first.</strong> 20 points go aside and take no part in anything below.</li>
+    <li>Split the remaining 40 points into 5 folds of 8.</li>
+    <li>Run two loops. The <em>outer</em> loop goes over candidate λ values. The <em>inner</em> loop goes
+over the folds: train a new model on 4 folds (32 points) and score it on the 5th (8 points).</li>
+    <li>Pick the λ with the best <strong>mean</strong> score across folds.</li>
+    <li>Refit with that λ on all 40 training points.</li>
+    <li>Score it on the test set, <strong>once</strong>.</li>
+    </ol>
+    <pre><code>validation RMSE on each held-out fold
+  lambda | fold1 | fold2 | fold3 | fold4 | fold5 |  MEAN
+   1e-06 | 0.276 | 0.260 | 0.191 | 0.420 | 0.819 | 0.393
+   0.001 | 0.302 | 0.198 | 0.170 | 0.467 | 0.729 | 0.373
+     0.1 | 0.387 | 0.214 | 0.268 | 0.458 | 0.314 | 0.328   &lt;- best mean
+       1 | 0.490 | 0.325 | 0.323 | 0.463 | 0.446 | 0.410
+      10 | 0.569 | 0.375 | 0.390 | 0.479 | 0.692 | 0.501
+
+best λ = 0.1 (CV mean 0.328)  →  refit on all 40  →  test RMSE, computed once: 0.356</code></pre>
+    <ul>
+    <li><strong>The winner changes from fold to fold.</strong> Fold 3 alone would pick 0.001, fold 4 would
+pick 1e-6 and fold 5 would pick 0.1. Eight points are too few to decide on, and averaging over five
+folds is what makes the choice stable.</li>
+    <li><strong>Overfitting can hide in a single fold.</strong> With almost no penalty (λ = 1e-6), the model
+looks fine on folds 1–3 and then blows up on fold 5.</li>
+    <li>The 25 models in the table are scaffolding. They exist only to fill the MEAN column, and none of
+them is the final model. (The fold mechanics themselves are in the
+<a href="cross-validation-and-oof.html">cross-validation note</a>.)</li>
+    </ul>
+
+    <h3>Validation vs test: used to choose vs used to report</h3>
+    <p>The two sets are built the same way. The difference is only in what they are used for.
+<strong>Validation data is used to make a choice</strong>: which λ, which M, which model. <strong>Test data
+is used to report</strong> how good the final choice is, and is looked at once, after every choice has been
+made.</p>
+    <p>They have to be separate because the winner's validation score flatters it. λ = 0.1 was picked
+<em>because</em> its mean was the lowest of five, so part of that 0.328 is luck on those particular
+folds. The untouched test set said 0.356. If λ had been picked by looking at the test set, that number
+would flatter the model too, and no honest number would be left. The slide's rule is "do not reuse
+data".</p>
+
+    <h3>The more you try, the more it flatters</h3>
+    <p>I first guessed that trying 50 λ values instead of 5 would shrink the gap, because more results
+would "average out". It works the other way. The folds are fixed, so every candidate is scored on the
+same five splits, and extra candidates add <em>rows</em>, not new splits. The mean is taken
+<em>along</em> a row, which cancels noise. The minimum is taken <em>down</em> the column of means, and a
+minimum doesn't cancel noise, it picks it out. A clean test is candidates with zero skill: y is pure
+noise, and each candidate regresses it on its own random, useless feature, so every candidate's true
+test RMSE is about 1.0. Averaged over 200 datasets:</p>
+    <pre><code>candidates | best CV RMSE | its test RMSE |  gap
+         1 |        1.009 |         1.029 | +0.020
+         5 |        0.968 |         1.044 | +0.076
+        50 |        0.942 |         1.091 | +0.149
+       500 |        0.865 |         1.124 | +0.259</code></pre>
+    <p>The best CV score keeps improving the harder you search, although nothing has any skill. Meanwhile
+the winner's test score gets <em>worse</em>, because the winner is the candidate that fit the noise most
+closely. (The +0.020 with a single candidate is a measurement quirk: RMSE on 8-point folds reads slightly
+low. The growth is what matters.)</p>
+    <p>The deck's own λ grid barely moves. Over 200 datasets, going from 5 to 50 λ values took the gap only
+from +0.017 to +0.021, because neighbouring λ values give almost the same model and so are not 50
+independent chances to get lucky. <strong>The flattery grows with the number of genuinely different
+candidates, not the raw count.</strong> A fine λ grid costs almost nothing; picking the best of thousands
+of different backtests on the same history costs a lot. That is why a deflated Sharpe ratio asks how
+many trials were run.</p>
+
+    <h2>6. Two variances of y</h2>
+    <p>The probabilistic model gives ε and y the <em>same</em> variance, which looked wrong to me at first:</p>
+    <pre><code>y = wᵀφ(x) + ε,   ε ~ N(0, β⁻¹)      and      y ~ N(wᵀφ(x), β⁻¹)</code></pre>
+    <p>The slide's footnote settles it: "for now, we assume x are deterministic". The second statement
+really means <code>y | x</code>, y <em>given</em> x. Once x is fixed, and w is a fixed parameter,
+<code>wᵀφ(x)</code> is just a number c, and adding a constant shifts a distribution without widening
+it:</p>
+    <pre><code>y = c + ε      mean = c,      Var(y | x) = E[(y − c)²] = E[ε²] = β⁻¹</code></pre>
+    <p>My instinct that the variances should differ is right for the <em>other</em> variance of y, the one
+where x varies across the dataset. There y picks up the spread of the signal too. A simulation with the
+deck's sin(2πx) and σ = 0.3 (so β⁻¹ = 0.09), using a million draws:</p>
+    <pre><code>x fixed at 0.25:   var(eps) = 0.0901   var(y) = 0.0901   mean(y) = 1.0003
+x varies on [0,1]: var(eps) = 0.0901   var(y) = 0.5903   var(signal) = 0.5001
+
+Var(y | x) = β⁻¹                       conditional:   x held fixed
+Var(y)     = Var(wᵀφ(x)) + β⁻¹         unconditional: x random</code></pre>
+    <p>This is the split between systematic and idiosyncratic risk in a single-factor model
+<code>r = α + b·mkt + ε</code>. Var(r | mkt) is the idiosyncratic part alone, while
+Var(r) = b²·Var(mkt) + idiosyncratic. The Var(y) inside R² is the unconditional one.</p>
+
+    <h2>7. The Gaussian prior on w</h2>
+    <p>Bayesian linear regression puts a prior on the weights, <code>w ~ N(0, α⁻¹I)</code>, and the slide
+writes it as <code>p(w) ∝ exp(−α/2 · wᵀw)</code>. That is just the Gaussian density with its constant
+dropped, built up in three steps.</p>
+    <pre><code>one weight, precision α = 1/σ²:
+   p(w) = sqrt(α/2π) · exp(−α/2 · w²)
+
+M weights: α⁻¹I means each has variance α⁻¹ and every covariance is 0,
+so they are independent. Densities multiply, and exponents add:
+   p(w) = Π_j sqrt(α/2π) · exp(−α/2 · w_j²)
+        = (α/2π)^(M/2) · exp(−α/2 · Σ_j w_j²)
+        = (α/2π)^(M/2) · exp(−α/2 · wᵀw)
+
+(α/2π)^(M/2) has no w in it, so it is dropped   →   p(w) ∝ exp(−α/2 · wᵀw)</code></pre>
+    <p>This is the same move as dropping <code>(β/2π)^(N/2)</code> from the likelihood in section 1.
+Numerically, with α = 2 and M = 3, the ratio of the full density to <code>exp(−α/2·wᵀw)</code> came out
+as 0.179587 for every random w I tried, which is exactly <code>(α/2π)^(M/2)</code>. As a modelling choice,
+the prior says that each weight is probably near zero, large weights are unlikely, and no weight gets
+special treatment, since the density depends only on the length of w. It is shrinkage written as a
+belief.</p>
+
+    <h2>8. MAP is ridge, and the λ on the slide is upside down</h2>
+    <p>Multiply the likelihood by the prior and maximise the posterior (MAP):</p>
+    <pre><code>max_w  exp( −β/2 · SSE − α/2 · wᵀw )          SSE = Σ (yₙ − wᵀφ(xₙ))²
+⇔ max_w  −β/2 · SSE − α/2 · wᵀw                exp is increasing
+⇔ min_w   β/2 · SSE + α/2 · wᵀw                flip the sign
+⇔ min_w   1/2 · SSE + (α / 2β) · wᵀw           divide by β &gt; 0; the minimiser does not move</code></pre>
+    <p>That is ridge regression, written as <code>1/2·SSE + λ·wᵀw</code>, with <strong>λ = α/(2β)</strong>. The slide
+prints λ = β/(2α), with α and β swapped. A direct check: I found the MAP weights with a numerical
+optimiser (β = 4, α = 0.5) and compared them with the ridge solution under each formula.</p>
+    <pre><code>MAP w (numerical optimiser):             [ 0.0976 -0.6545 -0.5224  0.2526]
+ridge, λ = α/(2β) = 0.0625:               [ 0.0976 -0.6545 -0.5224  0.2526]
+ridge, λ = β/(2α) = 4.0000:               [-0.1172 -0.1869 -0.154  -0.1165]</code></pre>
+    <p>Converting the precisions back to variances gives a check that needs no algebra:
+<code>α/β = σ²_noise / σ²_prior</code>. Noisier data or a tighter prior should both mean more shrinkage,
+and with α/β both do. The printed version says noisier data means less shrinkage, which is backwards.
+The factor of 2 is only bookkeeping. Section 3 writes the penalty as <code>(λ/2)·wᵀw</code>, and under that
+convention λ = α/β.</p>
+
     <h2>Status</h2>
     <p><strong>Closed — I can state these without looking them up:</strong></p>
     <ul>
@@ -267,12 +406,17 @@ ever get one, you cannot compute bias and variance directly. That is why model s
     <li>φ₀ … φ_{M−1} is M functions including the bias φ₀ = 1; M is not d</li>
     <li>ridge's I is the M × M identity; λI lifts every eigenvalue by λ (always invertible) and shrinks w; strictly, the bias entry should be 0</li>
     <li>error(x₀) = bias² + variance + σ², from substituting y = f + ε and adding and subtracting E[f̂]</li>
+    <li>CV: the test set is split off first; there is an outer loop over candidates and an inner loop over folds; choose on the mean across folds; refit on all the training data; test once</li>
+    <li>validation is for choosing, test is for reporting; the winner's validation score is optimistic, and more so the more genuinely different candidates were tried</li>
+    <li>Var(y | x) = β⁻¹ with x held fixed, while Var(y) = Var(signal) + β⁻¹</li>
+    <li>p(w) ∝ exp(−α/2·wᵀw) is N(0, α⁻¹I) with its constant dropped; MAP = ridge with λ = α/(2β) (the slide has it inverted)</li>
     </ul>
     <p><strong>Open — these are next:</strong></p>
     <ul>
     <li>[ ] the normal equation <code>w = (ΦᵀΦ)⁻¹Φᵀy</code> derived myself, plus its projection geometry</li>
-    <li>[ ] ridge as MAP estimation with a Gaussian prior on w — the bridge to Bayesian linear regression</li>
     <li>[ ] why Lasso gives exact zeros (diamond vs circle constraint region)</li>
+    <li>[ ] the full posterior and predictive distribution (completing the square), and why the predictive variance β⁻¹ + φᵀSφ is larger than β⁻¹</li>
+    <li>[ ] why the final model is refit on all the training data rather than kept from one fold, and what leave-one-out CV changes</li>
     </ul>
 
   </div>
