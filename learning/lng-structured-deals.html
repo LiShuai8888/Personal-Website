@@ -573,6 +573,17 @@ Price each strike at its own vol from the smile (by moneyness). A balanced S-cur
 <li><strong>One factor gives correlation 1 between all months.</strong> Vols can still differ by month, but contracts can't move apart, so calendar-spread options are underpriced and the part of a swing's value that comes from choosing between months disappears. You need a second factor.</li>
 <li><strong>Estimating cross-commodity correlation:</strong> correlate returns, not levels. JKM is assessed at the Singapore close, Brent at the London close, so news after Singapore lands in JKM a day late and daily returns understate correlation (0.15 daily vs 0.35 weekly in the practice case). Use weekly returns, add a one-day lag, or use time-matched data. Then match the contract months and the averaging (Brent 3-0-1) the deal actually uses.</li>
 </ul>
+<h2>8. Implied vol: get it, model it, source it</h2>
+<ul>
+<li><strong>Definition:</strong> the vol that makes the model (Black-76 for options on futures) reproduce the market price. Back it out by root-finding (Newton with vega, or bisection).</li>
+<li><strong>By hand, at the money:</strong> price ≈ 0.4·F·σ·√T, since N(d1) − N(d2) ≈ σ√T/√(2π). F 12, T 0.5, price 1.60 gives 47.1% (exact 47.5%).</li>
+<li><strong>Sources:</strong> listed options (ICE Brent, NYMEX Henry Hub, ICE Endex TTF; exchange settlement prices and vols), thin listed JKM average-price options, broker vol runs by expiry and delta, and month-end consensus services used to check marks and size reserves.</li>
+<li><strong>Surface = term structure × smile.</strong> Fit a Samuelson-type model (section 7) to liquid ATM vols to fill missing months.</li>
+<li><strong>Smile by delta:</strong> ATM, 25-delta risk reversal RR (call − put), 25-delta butterfly BF. Call 25d = ATM + BF + RR/2, put 25d = ATM + BF − RR/2. ATM 45, RR +4, BF 1.5 gives 48.5% / 44.5%. Fit SABR or SVI, or interpolate smoothly by delta.</li>
+<li><strong>Reading call skew:</strong> the market prices a fatter upside tail (outages, cold snaps, buyers needing cover pay for calls). It is not a forecast of direction; the forward already carries the expected level.</li>
+<li><strong>No-arbitrage:</strong> on the same contract, total variance σ²T must rise with expiry. Sep (0.75) at 40% gives 0.120; Nov (0.9) at 35% gives 0.110, so the Nov option is too cheap: buy Nov, sell Sep. Across different contracts, falling vol is normal (Samuelson, not Asian damping).</li>
+<li><strong>Marking an illiquid tenor (JKM 2 years out):</strong> extrapolate the fitted term structure toward the long-run factor; cross-check with long-dated TTF or Brent vol plus a basis, and with historical vol of long-dated contracts (not prompt). Reserve = |net vega| × uncertainty in the mark (the range between methods), taken against you: mark vol up if short vega, down if long.</li>
+</ul>
 <h2>Formula reminders</h2>
 <p><strong>Black–Scholes (spot):</strong></p>
 <p>$$C = S\,N(d_1) - K e^{-rT} N(d_2),\quad P = K e^{-rT} N(-d_2) - S\,N(-d_1),\quad d_1 = \frac{\ln(S/K) + (r + \tfrac12\sigma^2)T}{\sigma\sqrt{T}}$$</p>
