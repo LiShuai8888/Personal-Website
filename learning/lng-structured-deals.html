@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modelling LNG structured deals — Li Shuai</title>
+<meta name="description" content="How to break an LNG contract into forwards and options and price each piece: oil-indexed lags as Asian options, destination flex with Margrabe and Kirk, price choosers and S-curves, volume flex as a swing option, and US offtakes as a monthly cancel strip.">
+<meta name="author" content="Li Shuai">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0e14'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='700' fill='%23e8a33d' text-anchor='middle'%3ELS%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+.highlight .hll { background-color: #ffffcc }
+.highlight { background: #f8f8f8; }
+.highlight .c { color: #3D7B7B; font-style: italic } /* Comment */
+.highlight .err { border: 1px solid #F00 } /* Error */
+.highlight .k { color: #008000; font-weight: bold } /* Keyword */
+.highlight .o { color: #666 } /* Operator */
+.highlight .ch { color: #3D7B7B; font-style: italic } /* Comment.Hashbang */
+.highlight .cm { color: #3D7B7B; font-style: italic } /* Comment.Multiline */
+.highlight .cp { color: #9C6500 } /* Comment.Preproc */
+.highlight .cpf { color: #3D7B7B; font-style: italic } /* Comment.PreprocFile */
+.highlight .c1 { color: #3D7B7B; font-style: italic } /* Comment.Single */
+.highlight .cs { color: #3D7B7B; font-style: italic } /* Comment.Special */
+.highlight .gd { color: #A00000 } /* Generic.Deleted */
+.highlight .ge { font-style: italic } /* Generic.Emph */
+.highlight .ges { font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.highlight .gr { color: #E40000 } /* Generic.Error */
+.highlight .gh { color: #000080; font-weight: bold } /* Generic.Heading */
+.highlight .gi { color: #008400 } /* Generic.Inserted */
+.highlight .go { color: #717171 } /* Generic.Output */
+.highlight .gp { color: #000080; font-weight: bold } /* Generic.Prompt */
+.highlight .gs { font-weight: bold } /* Generic.Strong */
+.highlight .gu { color: #800080; font-weight: bold } /* Generic.Subheading */
+.highlight .gt { color: #04D } /* Generic.Traceback */
+.highlight .kc { color: #008000; font-weight: bold } /* Keyword.Constant */
+.highlight .kd { color: #008000; font-weight: bold } /* Keyword.Declaration */
+.highlight .kn { color: #008000; font-weight: bold } /* Keyword.Namespace */
+.highlight .kp { color: #008000 } /* Keyword.Pseudo */
+.highlight .kr { color: #008000; font-weight: bold } /* Keyword.Reserved */
+.highlight .kt { color: #B00040 } /* Keyword.Type */
+.highlight .m { color: #666 } /* Literal.Number */
+.highlight .s { color: #BA2121 } /* Literal.String */
+.highlight .na { color: #687822 } /* Name.Attribute */
+.highlight .nb { color: #008000 } /* Name.Builtin */
+.highlight .nc { color: #00F; font-weight: bold } /* Name.Class */
+.highlight .no { color: #800 } /* Name.Constant */
+.highlight .nd { color: #A2F } /* Name.Decorator */
+.highlight .ni { color: #717171; font-weight: bold } /* Name.Entity */
+.highlight .ne { color: #CB3F38; font-weight: bold } /* Name.Exception */
+.highlight .nf { color: #00F } /* Name.Function */
+.highlight .nl { color: #767600 } /* Name.Label */
+.highlight .nn { color: #00F; font-weight: bold } /* Name.Namespace */
+.highlight .nt { color: #008000; font-weight: bold } /* Name.Tag */
+.highlight .nv { color: #19177C } /* Name.Variable */
+.highlight .ow { color: #A2F; font-weight: bold } /* Operator.Word */
+.highlight .w { color: #BBB } /* Text.Whitespace */
+.highlight .mb { color: #666 } /* Literal.Number.Bin */
+.highlight .mf { color: #666 } /* Literal.Number.Float */
+.highlight .mh { color: #666 } /* Literal.Number.Hex */
+.highlight .mi { color: #666 } /* Literal.Number.Integer */
+.highlight .mo { color: #666 } /* Literal.Number.Oct */
+.highlight .sa { color: #BA2121 } /* Literal.String.Affix */
+.highlight .sb { color: #BA2121 } /* Literal.String.Backtick */
+.highlight .sc { color: #BA2121 } /* Literal.String.Char */
+.highlight .dl { color: #BA2121 } /* Literal.String.Delimiter */
+.highlight .sd { color: #BA2121; font-style: italic } /* Literal.String.Doc */
+.highlight .s2 { color: #BA2121 } /* Literal.String.Double */
+.highlight .se { color: #AA5D1F; font-weight: bold } /* Literal.String.Escape */
+.highlight .sh { color: #BA2121 } /* Literal.String.Heredoc */
+.highlight .si { color: #A45A77; font-weight: bold } /* Literal.String.Interpol */
+.highlight .sx { color: #008000 } /* Literal.String.Other */
+.highlight .sr { color: #A45A77 } /* Literal.String.Regex */
+.highlight .s1 { color: #BA2121 } /* Literal.String.Single */
+.highlight .ss { color: #19177C } /* Literal.String.Symbol */
+.highlight .bp { color: #008000 } /* Name.Builtin.Pseudo */
+.highlight .fm { color: #00F } /* Name.Function.Magic */
+.highlight .vc { color: #19177C } /* Name.Variable.Class */
+.highlight .vg { color: #19177C } /* Name.Variable.Global */
+.highlight .vi { color: #19177C } /* Name.Variable.Instance */
+.highlight .vm { color: #19177C } /* Name.Variable.Magic */
+.highlight .il { color: #666 } /* Literal.Number.Integer.Long */
+@media (prefers-color-scheme: dark) {
+pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+:root:not([data-theme="light"]) .highlight .hll { background-color: #49483e }
+:root:not([data-theme="light"]) .highlight { background: #272822; color: #F8F8F2 }
+:root:not([data-theme="light"]) .highlight .c { color: #959077 } /* Comment */
+:root:not([data-theme="light"]) .highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+:root:not([data-theme="light"]) .highlight .esc { color: #F8F8F2 } /* Escape */
+:root:not([data-theme="light"]) .highlight .g { color: #F8F8F2 } /* Generic */
+:root:not([data-theme="light"]) .highlight .k { color: #66D9EF } /* Keyword */
+:root:not([data-theme="light"]) .highlight .l { color: #AE81FF } /* Literal */
+:root:not([data-theme="light"]) .highlight .n { color: #F8F8F2 } /* Name */
+:root:not([data-theme="light"]) .highlight .o { color: #FF4689 } /* Operator */
+:root:not([data-theme="light"]) .highlight .x { color: #F8F8F2 } /* Other */
+:root:not([data-theme="light"]) .highlight .p { color: #F8F8F2 } /* Punctuation */
+:root:not([data-theme="light"]) .highlight .ch { color: #959077 } /* Comment.Hashbang */
+:root:not([data-theme="light"]) .highlight .cm { color: #959077 } /* Comment.Multiline */
+:root:not([data-theme="light"]) .highlight .cp { color: #959077 } /* Comment.Preproc */
+:root:not([data-theme="light"]) .highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+:root:not([data-theme="light"]) .highlight .c1 { color: #959077 } /* Comment.Single */
+:root:not([data-theme="light"]) .highlight .cs { color: #959077 } /* Comment.Special */
+:root:not([data-theme="light"]) .highlight .gd { color: #FF4689 } /* Generic.Deleted */
+:root:not([data-theme="light"]) .highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+:root:not([data-theme="light"]) .highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+:root:not([data-theme="light"]) .highlight .gr { color: #F8F8F2 } /* Generic.Error */
+:root:not([data-theme="light"]) .highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+:root:not([data-theme="light"]) .highlight .gi { color: #A6E22E } /* Generic.Inserted */
+:root:not([data-theme="light"]) .highlight .go { color: #66D9EF } /* Generic.Output */
+:root:not([data-theme="light"]) .highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+:root:not([data-theme="light"]) .highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+:root:not([data-theme="light"]) .highlight .gu { color: #959077 } /* Generic.Subheading */
+:root:not([data-theme="light"]) .highlight .gt { color: #F8F8F2 } /* Generic.Traceback */
+:root:not([data-theme="light"]) .highlight .kc { color: #66D9EF } /* Keyword.Constant */
+:root:not([data-theme="light"]) .highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+:root:not([data-theme="light"]) .highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+:root:not([data-theme="light"]) .highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+:root:not([data-theme="light"]) .highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+:root:not([data-theme="light"]) .highlight .kt { color: #66D9EF } /* Keyword.Type */
+:root:not([data-theme="light"]) .highlight .ld { color: #E6DB74 } /* Literal.Date */
+:root:not([data-theme="light"]) .highlight .m { color: #AE81FF } /* Literal.Number */
+:root:not([data-theme="light"]) .highlight .s { color: #E6DB74 } /* Literal.String */
+:root:not([data-theme="light"]) .highlight .na { color: #A6E22E } /* Name.Attribute */
+:root:not([data-theme="light"]) .highlight .nb { color: #F8F8F2 } /* Name.Builtin */
+:root:not([data-theme="light"]) .highlight .nc { color: #A6E22E } /* Name.Class */
+:root:not([data-theme="light"]) .highlight .no { color: #66D9EF } /* Name.Constant */
+:root:not([data-theme="light"]) .highlight .nd { color: #A6E22E } /* Name.Decorator */
+:root:not([data-theme="light"]) .highlight .ni { color: #F8F8F2 } /* Name.Entity */
+:root:not([data-theme="light"]) .highlight .ne { color: #A6E22E } /* Name.Exception */
+:root:not([data-theme="light"]) .highlight .nf { color: #A6E22E } /* Name.Function */
+:root:not([data-theme="light"]) .highlight .nl { color: #F8F8F2 } /* Name.Label */
+:root:not([data-theme="light"]) .highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+:root:not([data-theme="light"]) .highlight .nx { color: #A6E22E } /* Name.Other */
+:root:not([data-theme="light"]) .highlight .py { color: #F8F8F2 } /* Name.Property */
+:root:not([data-theme="light"]) .highlight .nt { color: #FF4689 } /* Name.Tag */
+:root:not([data-theme="light"]) .highlight .nv { color: #F8F8F2 } /* Name.Variable */
+:root:not([data-theme="light"]) .highlight .ow { color: #FF4689 } /* Operator.Word */
+:root:not([data-theme="light"]) .highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+:root:not([data-theme="light"]) .highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+:root:not([data-theme="light"]) .highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+:root:not([data-theme="light"]) .highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+:root:not([data-theme="light"]) .highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+:root:not([data-theme="light"]) .highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+:root:not([data-theme="light"]) .highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+:root:not([data-theme="light"]) .highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+:root:not([data-theme="light"]) .highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+:root:not([data-theme="light"]) .highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+:root:not([data-theme="light"]) .highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+:root:not([data-theme="light"]) .highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+:root:not([data-theme="light"]) .highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+:root:not([data-theme="light"]) .highlight .se { color: #AE81FF } /* Literal.String.Escape */
+:root:not([data-theme="light"]) .highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+:root:not([data-theme="light"]) .highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+:root:not([data-theme="light"]) .highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+:root:not([data-theme="light"]) .highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+:root:not([data-theme="light"]) .highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+:root:not([data-theme="light"]) .highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+:root:not([data-theme="light"]) .highlight .bp { color: #F8F8F2 } /* Name.Builtin.Pseudo */
+:root:not([data-theme="light"]) .highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+:root:not([data-theme="light"]) .highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+:root:not([data-theme="light"]) .highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+:root:not([data-theme="light"]) .highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+:root:not([data-theme="light"]) .highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+:root:not([data-theme="light"]) .highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */
+}
+pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+:root[data-theme="dark"] .highlight .hll { background-color: #49483e }
+:root[data-theme="dark"] .highlight { background: #272822; color: #F8F8F2 }
+:root[data-theme="dark"] .highlight .c { color: #959077 } /* Comment */
+:root[data-theme="dark"] .highlight .err { color: #ED007E; background-color: #1E0010 } /* Error */
+:root[data-theme="dark"] .highlight .esc { color: #F8F8F2 } /* Escape */
+:root[data-theme="dark"] .highlight .g { color: #F8F8F2 } /* Generic */
+:root[data-theme="dark"] .highlight .k { color: #66D9EF } /* Keyword */
+:root[data-theme="dark"] .highlight .l { color: #AE81FF } /* Literal */
+:root[data-theme="dark"] .highlight .n { color: #F8F8F2 } /* Name */
+:root[data-theme="dark"] .highlight .o { color: #FF4689 } /* Operator */
+:root[data-theme="dark"] .highlight .x { color: #F8F8F2 } /* Other */
+:root[data-theme="dark"] .highlight .p { color: #F8F8F2 } /* Punctuation */
+:root[data-theme="dark"] .highlight .ch { color: #959077 } /* Comment.Hashbang */
+:root[data-theme="dark"] .highlight .cm { color: #959077 } /* Comment.Multiline */
+:root[data-theme="dark"] .highlight .cp { color: #959077 } /* Comment.Preproc */
+:root[data-theme="dark"] .highlight .cpf { color: #959077 } /* Comment.PreprocFile */
+:root[data-theme="dark"] .highlight .c1 { color: #959077 } /* Comment.Single */
+:root[data-theme="dark"] .highlight .cs { color: #959077 } /* Comment.Special */
+:root[data-theme="dark"] .highlight .gd { color: #FF4689 } /* Generic.Deleted */
+:root[data-theme="dark"] .highlight .ge { color: #F8F8F2; font-style: italic } /* Generic.Emph */
+:root[data-theme="dark"] .highlight .ges { color: #F8F8F2; font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+:root[data-theme="dark"] .highlight .gr { color: #F8F8F2 } /* Generic.Error */
+:root[data-theme="dark"] .highlight .gh { color: #F8F8F2 } /* Generic.Heading */
+:root[data-theme="dark"] .highlight .gi { color: #A6E22E } /* Generic.Inserted */
+:root[data-theme="dark"] .highlight .go { color: #66D9EF } /* Generic.Output */
+:root[data-theme="dark"] .highlight .gp { color: #FF4689; font-weight: bold } /* Generic.Prompt */
+:root[data-theme="dark"] .highlight .gs { color: #F8F8F2; font-weight: bold } /* Generic.Strong */
+:root[data-theme="dark"] .highlight .gu { color: #959077 } /* Generic.Subheading */
+:root[data-theme="dark"] .highlight .gt { color: #F8F8F2 } /* Generic.Traceback */
+:root[data-theme="dark"] .highlight .kc { color: #66D9EF } /* Keyword.Constant */
+:root[data-theme="dark"] .highlight .kd { color: #66D9EF } /* Keyword.Declaration */
+:root[data-theme="dark"] .highlight .kn { color: #FF4689 } /* Keyword.Namespace */
+:root[data-theme="dark"] .highlight .kp { color: #66D9EF } /* Keyword.Pseudo */
+:root[data-theme="dark"] .highlight .kr { color: #66D9EF } /* Keyword.Reserved */
+:root[data-theme="dark"] .highlight .kt { color: #66D9EF } /* Keyword.Type */
+:root[data-theme="dark"] .highlight .ld { color: #E6DB74 } /* Literal.Date */
+:root[data-theme="dark"] .highlight .m { color: #AE81FF } /* Literal.Number */
+:root[data-theme="dark"] .highlight .s { color: #E6DB74 } /* Literal.String */
+:root[data-theme="dark"] .highlight .na { color: #A6E22E } /* Name.Attribute */
+:root[data-theme="dark"] .highlight .nb { color: #F8F8F2 } /* Name.Builtin */
+:root[data-theme="dark"] .highlight .nc { color: #A6E22E } /* Name.Class */
+:root[data-theme="dark"] .highlight .no { color: #66D9EF } /* Name.Constant */
+:root[data-theme="dark"] .highlight .nd { color: #A6E22E } /* Name.Decorator */
+:root[data-theme="dark"] .highlight .ni { color: #F8F8F2 } /* Name.Entity */
+:root[data-theme="dark"] .highlight .ne { color: #A6E22E } /* Name.Exception */
+:root[data-theme="dark"] .highlight .nf { color: #A6E22E } /* Name.Function */
+:root[data-theme="dark"] .highlight .nl { color: #F8F8F2 } /* Name.Label */
+:root[data-theme="dark"] .highlight .nn { color: #F8F8F2 } /* Name.Namespace */
+:root[data-theme="dark"] .highlight .nx { color: #A6E22E } /* Name.Other */
+:root[data-theme="dark"] .highlight .py { color: #F8F8F2 } /* Name.Property */
+:root[data-theme="dark"] .highlight .nt { color: #FF4689 } /* Name.Tag */
+:root[data-theme="dark"] .highlight .nv { color: #F8F8F2 } /* Name.Variable */
+:root[data-theme="dark"] .highlight .ow { color: #FF4689 } /* Operator.Word */
+:root[data-theme="dark"] .highlight .pm { color: #F8F8F2 } /* Punctuation.Marker */
+:root[data-theme="dark"] .highlight .w { color: #F8F8F2 } /* Text.Whitespace */
+:root[data-theme="dark"] .highlight .mb { color: #AE81FF } /* Literal.Number.Bin */
+:root[data-theme="dark"] .highlight .mf { color: #AE81FF } /* Literal.Number.Float */
+:root[data-theme="dark"] .highlight .mh { color: #AE81FF } /* Literal.Number.Hex */
+:root[data-theme="dark"] .highlight .mi { color: #AE81FF } /* Literal.Number.Integer */
+:root[data-theme="dark"] .highlight .mo { color: #AE81FF } /* Literal.Number.Oct */
+:root[data-theme="dark"] .highlight .sa { color: #E6DB74 } /* Literal.String.Affix */
+:root[data-theme="dark"] .highlight .sb { color: #E6DB74 } /* Literal.String.Backtick */
+:root[data-theme="dark"] .highlight .sc { color: #E6DB74 } /* Literal.String.Char */
+:root[data-theme="dark"] .highlight .dl { color: #E6DB74 } /* Literal.String.Delimiter */
+:root[data-theme="dark"] .highlight .sd { color: #E6DB74 } /* Literal.String.Doc */
+:root[data-theme="dark"] .highlight .s2 { color: #E6DB74 } /* Literal.String.Double */
+:root[data-theme="dark"] .highlight .se { color: #AE81FF } /* Literal.String.Escape */
+:root[data-theme="dark"] .highlight .sh { color: #E6DB74 } /* Literal.String.Heredoc */
+:root[data-theme="dark"] .highlight .si { color: #E6DB74 } /* Literal.String.Interpol */
+:root[data-theme="dark"] .highlight .sx { color: #E6DB74 } /* Literal.String.Other */
+:root[data-theme="dark"] .highlight .sr { color: #E6DB74 } /* Literal.String.Regex */
+:root[data-theme="dark"] .highlight .s1 { color: #E6DB74 } /* Literal.String.Single */
+:root[data-theme="dark"] .highlight .ss { color: #E6DB74 } /* Literal.String.Symbol */
+:root[data-theme="dark"] .highlight .bp { color: #F8F8F2 } /* Name.Builtin.Pseudo */
+:root[data-theme="dark"] .highlight .fm { color: #A6E22E } /* Name.Function.Magic */
+:root[data-theme="dark"] .highlight .vc { color: #F8F8F2 } /* Name.Variable.Class */
+:root[data-theme="dark"] .highlight .vg { color: #F8F8F2 } /* Name.Variable.Global */
+:root[data-theme="dark"] .highlight .vi { color: #F8F8F2 } /* Name.Variable.Instance */
+:root[data-theme="dark"] .highlight .vm { color: #F8F8F2 } /* Name.Variable.Magic */
+:root[data-theme="dark"] .highlight .il { color: #AE81FF } /* Literal.Number.Integer.Long */
+</style>
+<style>
+:root{
+  --bg:#0b0e14; --bg2:#111520; --bg3:#161b27;
+  --fg:#eeeae2; --fg2:#9a9488; --fg3:#5a5650;
+  --amber:oklch(76% 0.17 65); --amber-dim:oklch(60% 0.12 65);
+  --teal:oklch(68% 0.14 195);
+  --line:#1e2330; --line2:#2a3040;
+  --font-display:'Syne',sans-serif; --font-serif:'Instrument Serif',serif; --font-mono:'JetBrains Mono',monospace;
+  --nav-h:68px; --gutter:56px;
+}
+.light{
+  --bg:#f7f4ef; --bg2:#f0ebe2; --bg3:#e8e2d6;
+  --fg:#1a1714; --fg2:#4a4540; --fg3:#8a8278;
+  --amber:oklch(58% 0.15 50); --amber-dim:oklch(70% 0.13 50);
+  --teal:oklch(50% 0.12 195);
+  --line:#ddd8ce; --line2:#c9c2b3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-mono);
+  font-weight:300;font-size:15px;line-height:1.7;-webkit-text-size-adjust:100%}
+.container{width:min(100% - 2.5rem,72rem);margin-inline:auto}
+.cn .lang-en,html:not(.cn) .lang-cn{display:none}
+
+nav{position:sticky;top:0;z-index:20;height:var(--nav-h);display:flex;align-items:center;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+nav .container{display:flex;align-items:center;gap:1.5rem;justify-content:space-between}
+.nav-logo{display:inline-flex;align-items:center;gap:.6rem;color:var(--fg);text-decoration:none;
+  font-family:var(--font-display);font-weight:700;letter-spacing:-.02em}
+.nav-logo-dot{width:8px;height:8px;border-radius:50%;background:var(--amber)}
+.nav-right{display:flex;align-items:center;gap:1.1rem}
+.nav-right a,.toggle{color:var(--fg2);text-decoration:none;font-size:12px;letter-spacing:.08em;
+  text-transform:uppercase;background:none;border:0;cursor:pointer;font-family:var(--font-mono);padding:0}
+.nav-right a:hover,.toggle:hover{color:var(--amber)}
+
+.sec-head{display:flex;align-items:baseline;gap:1rem;margin:0 0 1.5rem}
+.sec-num{font-size:12px;color:var(--amber);letter-spacing:.1em}
+.sec-title{font-family:var(--font-display);font-size:clamp(1.9rem,1.4rem+2vw,3.1rem);
+  font-weight:800;letter-spacing:-.03em;margin:0;line-height:1.05}
+.sec-rule{flex:1;height:1px;background:var(--line2)}
+
+header.page{padding:calc(var(--gutter)*.9) 0 1.5rem}
+.kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);margin:0 0 .6rem}
+.blurb{color:var(--fg2);max-width:62ch;margin:1rem 0 0}
+.meta-line{color:var(--fg3);font-size:12.5px;margin:.9rem 0 0;letter-spacing:.04em}
+
+.note-grid{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);
+  border-radius:6px;overflow:hidden;margin:0 0 var(--gutter)}
+.note-card{display:block;background:var(--bg2);padding:1.6rem 1.5rem;text-decoration:none;color:inherit;
+  transition:background .18s}
+.note-card:hover{background:var(--bg3)}
+.note-card h3{font-family:var(--font-display);font-weight:700;font-size:1.3rem;letter-spacing:-.02em;
+  margin:.7rem 0 .5rem;line-height:1.2;color:var(--fg)}
+.note-card:hover h3{color:var(--amber)}
+.note-card p{margin:0;color:var(--fg2);font-size:13.5px}
+.card-foot{margin-top:1rem;color:var(--fg3);font-size:12px;letter-spacing:.05em}
+
+.chip{display:inline-block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+  padding:.2rem .55rem;border-radius:3px;border:1px solid currentColor}
+.chip-covered{color:var(--teal)}
+.chip-open,.chip-in-progress{color:var(--amber)}
+time{color:var(--fg3);font-size:12.5px;letter-spacing:.05em}
+
+article{padding:1rem 0 var(--gutter)}
+.note-title{font-family:var(--font-display);font-weight:800;letter-spacing:-.035em;
+  font-size:clamp(2rem,1.4rem+2.6vw,3.4rem);line-height:1.05;margin:.8rem 0 0;max-width:22ch}
+.kick-row{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem}
+.prose{max-width:70ch;margin-top:2.5rem}
+.prose>*+*{margin-top:1.15em}
+.prose h2{font-family:var(--font-display);font-weight:700;letter-spacing:-.02em;
+  font-size:clamp(1.35rem,1.1rem+1vw,1.9rem);margin-top:2.6em;padding-top:.7em;
+  border-top:1px solid var(--line);color:var(--fg)}
+.prose h3{font-family:var(--font-display);font-weight:600;font-size:1.15rem;margin-top:2em;letter-spacing:-.01em}
+.prose h4{font-size:.95rem;color:var(--fg2);margin-top:1.6em}
+.prose a{color:var(--amber);text-underline-offset:3px}
+.prose strong{color:var(--fg);font-weight:500}
+.prose code{background:var(--bg3);padding:.12em .38em;border-radius:3px;font-size:.86em;color:var(--amber-dim)}
+.prose pre{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:1.1rem;
+  overflow-x:auto;font-size:.82em}
+.prose pre code{background:none;padding:0;color:inherit}
+.prose blockquote{margin-inline:0;padding:.3rem 0 .3rem 1.2rem;border-left:2px solid var(--amber);
+  color:var(--fg2)}
+.prose ul,.prose ol{padding-left:1.3rem}
+.prose li+li{margin-top:.45em}
+.prose li::marker{color:var(--amber-dim)}
+.prose hr{border:0;border-top:1px solid var(--line);margin:2.6em 0}
+.prose table{border-collapse:collapse;width:100%;font-size:13px}
+.prose th,.prose td{text-align:left;padding:.55rem .7rem;border-bottom:1px solid var(--line)}
+.prose th{color:var(--fg3);font-size:11px;letter-spacing:.09em;text-transform:uppercase;font-weight:400}
+.prose td:not(:first-child){font-variant-numeric:tabular-nums}
+.table-wrap{overflow-x:auto}
+.prose figure.fig{margin:2.4rem 0;padding:1.2rem;background:var(--bg2);border:1px solid var(--line);
+  border-radius:6px;overflow-x:auto}
+.prose figure.fig svg{max-width:100%;height:auto;display:block;margin-inline:auto}
+.prose figcaption{margin-top:.9rem;color:var(--fg3);font-size:12px;line-height:1.6;
+  padding-left:.9rem;border-left:1px solid var(--line2)}
+pre.mermaid{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:1.1rem;overflow-x:auto}
+
+footer{border-top:1px solid var(--line);padding:2rem 0 3rem;color:var(--fg3);font-size:12px}
+footer a{color:var(--fg2)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<body>
+<nav>
+  <div class="container">
+    <a class="nav-logo" href="../index.html">
+      <span class="nav-logo-dot"></span>
+      <span class="lang-en">Li Shuai</span><span class="lang-cn">李帅</span>
+    </a>
+    <div class="nav-right">
+      <a href="../index.html"><span class="lang-en">back to site</span><span class="lang-cn">返回主站</span></a>
+      <a href="index.html"><span class="lang-en">notes</span><span class="lang-cn">笔记</span></a>
+      <button class="toggle" id="lang-toggle" type="button">EN / 中</button>
+      <button class="toggle" id="theme-toggle" type="button" aria-label="Toggle theme">◐</button>
+    </div>
+  </div>
+</nav>
+
+
+<article class="container">
+  <p class="kicker"><a href="index.html" style="color:inherit;text-decoration:none">
+    <span class="lang-en">← learning</span><span class="lang-cn">← 学习笔记</span></a></p>
+
+  <div class="kick-row" style="margin-top:1.4rem">
+    <time datetime="2026-12-13">2026-12-13</time>
+    <span class="chip chip-in-progress">in-progress</span>
+    <span class="chip chip-cat">quant &amp; markets</span>
+    <span style="color:var(--fg3);font-size:12px">derivatives · lng · spread-options · asian-options · swing-options</span>
+  </div>
+
+  <h1 class="note-title">Modelling LNG structured deals</h1>
+
+  <div class="prose">
+<p>How to break an LNG contract into forwards and options, and price each piece. All numbers are made-up practice inputs.</p>
+<h2>1. Decompose a deal before pricing it</h2>
+<p>Break every structured deal into linear legs (forwards and swaps) plus options, and say who holds each option.</p>
+<p><strong>Practice deal:</strong> buy FOB US Gulf at 115% HH + $2.50 with the right to cancel any cargo 60 days before loading; sell DES Japan at 12% Brent 3-0-1.</p>
+<ul>
+<li><strong>Linear legs (3.4 TBtu cargo):</strong> long 12% Brent 3-0-1, about 408k bbl; short 115% HH for the loading month, about 3.91m MMBtu; less shipping and boil-off.</li>
+<li><strong>Fee:</strong> under a US tolling structure the $2.50 is sunk and paid even if the cargo is cancelled. State the assumption.</li>
+<li><strong>Option:</strong> the buyer holds the cancellation right. Payoff max(12% Brent 3-0-1 − 115% HH − shipping, 0) − fee.</li>
+<li><strong>It's a spread option, not a call:</strong> HH is stochastic, so the strike isn't fixed. You need both vols and the Brent–HH correlation. Brent and HH are loosely correlated, so freezing HH undervalues the right.</li>
+<li><strong>Expiry is the decision date:</strong> you decide 60 days before loading on the forward margin visible then. Use vol to the decision date, not to delivery. Once lifted, the cargo is a plain linear position.</li>
+<li><strong>Put–call view:</strong> cargo = forward margin + put on the margin − fee, which equals max(margin, 0) − fee.</li>
+<li><strong>Index months:</strong> HH is the loading-month contract. Brent 3-0-1 averages the three months before the delivery month. Delivery is weeks after loading, so the legs price off different months.</li>
+</ul>
+<h2>2. Oil-indexed lags are Asian options</h2>
+<ul>
+<li><strong>Price:</strong> slope × average Brent over the window + constant. 3-0-1 means a 3-month average, 0-month lag, applied for 1 month.</li>
+<li><strong>Delta:</strong> spread evenly, a third in each window month. Hedge with Brent calendar-month average swaps.</li>
+<li><strong>Roll-off:</strong> a month's delta drops to zero as it fixes, so the hedge shrinks through the window.</li>
+<li><strong>Vol:</strong> before the window, the average is only slightly less volatile than one month. Inside the window, fixed days carry no vol, so remaining vol falls fast. An option on a lagged price is worth less than a plain option on one month.</li>
+<li><strong>Pricing:</strong> moment-match the average to a lognormal (Turnbull–Wakeman, Levy) or simulate. To be covered in concept 9.</li>
+</ul>
+<p><strong>Asian-damped vol, rule of thumb</strong> (window starts at T1, lasts D, payoff set at its end):
+$$\sigma_{avg}^2\,(T_1 + D) = \sigma^2\left(T_1 + \frac{D}{3}\right)$$</p>
+<ul>
+<li>Why the 3: a shock at time u inside the window moves only the fixings after it, weight (1 − u/T). Variance adds the squared weights: \(\sigma^2\int_0^T (1-u/T)^2\,du = \sigma^2 T/3\). With N equal fixings the factor is (N+1)(2N+1)/(6N²): 0.52 for 3, about 0.34 for 63 daily.</li>
+<li>Brent 3-0-1 at 30%: window starting now gives 30%/√3 = 17.3%. Starting 6 months out: variance 0.09×0.5 + 0.09×0.25/3 = 0.0525 over 0.75, so 26.5% (Monte Carlo 26.3%). The drop is all from the window; with one fixing at the end it stays 30%.</li>
+<li>JKM: a contract month settles on about one month of daily assessments, so damping is small (50% → about 46% three months out).</li>
+<li><strong>Damping only counts for fixings before the price is decided.</strong> If a decision is made before the window opens (e.g. a chooser election), use the forward vol to the decision date, undamped.</li>
+</ul>
+<p><strong>Worked example:</strong> 3.4m MMBtu DES Japan, Apr 2027, 12% Brent 3-0-1 + $0.50.</p>
+<ul>
+<li>Window Jan, Feb, Mar 2027. Total 0.12 × 3.4m = 408k bbl, so 136k bbl (136 lots) per month. The $0.50 has no exposure.</li>
+<li>On 15 Feb 2027: Jan fixed, Feb about half fixed (daily averaging), Mar open, so about 204k bbl left, roughly half.</li>
+</ul>
+<h2>3. Destination flex is a spread option</h2>
+<ul>
+<li><strong>Decompose:</strong> a cargo that can go to Europe or Japan is worth max(JKM − ship to Japan, TTF − ship to Europe) = Europe netback + call on JKM − TTF with strike = shipping difference.</li>
+<li><strong>Base leg:</strong> either destination works as the base (put–call parity), but use today's best destination so the option is out of the money and all its value is time value.</li>
+</ul>
+<h3>Margrabe (strike zero, exact)</h3>
+<ul>
+<li>Price everything in units of asset 2 (change of numeraire). F1/F2 is a ratio of lognormals, so it is lognormal, with strike 1, and rates drop out of d1.
+$$\sigma = \sqrt{\sigma_1^2 + \sigma_2^2 - 2\rho\sigma_1\sigma_2}$$</li>
+</ul>
+<p>$$C = e^{-rT}\left[F_1 N(d_1) - F_2 N(d_2)\right],\quad d_1 = \frac{\ln(F_1/F_2) + \tfrac12\sigma^2 T}{\sigma\sqrt{T}},\quad d_2 = d_1 - \sigma\sqrt{T}$$</p>
+<h3>Kirk (strike non-zero, approximate)</h3>
+<ul>
+<li>Treat F2 + K as one lognormal asset. It isn't, so the approximation is freezing its vol at today's σ2·b, with b = F2/(F2 + K).
+$$\sigma_K^2 = \sigma_1^2 - 2\rho\sigma_1\sigma_2 b + \sigma_2^2 b^2,\qquad b = \frac{F_2}{F_2 + K}$$</li>
+</ul>
+<p>$$C = e^{-rT}\left[F_1 N(d_1) - (F_2 + K) N(d_2)\right],\quad d_1 = \frac{\ln\big(F_1/(F_2+K)\big) + \tfrac12\sigma_K^2 T}{\sigma_K\sqrt{T}}$$</p>
+<ul>
+<li>With K = 0 Kirk is exactly Margrabe. Accuracy falls when K is large relative to F2, deep in or out of the money, or when K &lt; 0. Check with Monte Carlo or a 2D integral.</li>
+<li>In spot notation, define S2′(t) = S2(t) + K·e^(−r(T−t)). Its drift is exactly r, so the only approximation is freezing σ2′ at t = 0.</li>
+</ul>
+<h3>Worked example</h3>
+<p>FOB cargo; ship $1.00 to NWE, $2.50 to Japan; TTF $11, JKM $12; vols 50% and 45%; ρ = 0.9; T = 0.25.</p>
+<ul>
+<li>Netbacks: NWE $10, Japan $9.50, so NWE base. Option max(JKM − TTF − 1.5, 0), intrinsic 0.</li>
+<li>Kirk: b = 0.88; σ² = 0.2025 − 0.3564 + 0.1936 = 0.0397, σ ≈ 19.9%; σ√T = 0.0996; d1 = −0.36, d2 = −0.46; N(d1) = 0.359, N(d2) = 0.323.</li>
+<li>Value = 12 × 0.359 − 12.5 × 0.323 ≈ $0.28/MMBtu (Monte Carlo 400k paths: 0.278). About $0.94m on a 3.4 TBtu cargo, undiscounted.</li>
+<li>Japan-base equivalent: in-the-money option worth 0.78 = 0.5 intrinsic + 0.28. Both give cargo value ≈ $10.28.</li>
+</ul>
+<h3>Quick mental method (normal model)</h3>
+<ul>
+<li>Spread dollar vol = √((12×0.45)² + (11×0.5)² − 2×0.9×(12×0.45)×(11×0.5)) ≈ $2.44/yr, $1.22 over 3 months.</li>
+<li>At the money ≈ 0.4 × 1.22 ≈ 0.49. Out of the money by $0.50 (0.41 sd) brings it to about 0.28.</li>
+</ul>
+<h3>Correlation sensitivity</h3>
+<ul>
+<li>At ρ = 0.7: σ ≈ 34.5%, value ≈ $0.61, more than double.</li>
+<li>For a book: correlation is the input you can't hedge (no liquid JKM–TTF correlation market) and it shifts year to year. Every destination option carries the same bet, so desks mark it conservatively, stress it and hold a reserve.</li>
+</ul>
+<h3>Kirk vs Margrabe at a glance</h3>
+<p>Same pricing shape: both are Black-76 on asset 1 against a &quot;strike asset&quot;. The difference is what that strike asset is and whether it is truly lognormal.</p>
+<table>
+<thead>
+<tr>
+  <th></th>
+  <th>Margrabe</th>
+  <th>Kirk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Payoff</td>
+  <td>max(F1 − F2, 0), strike K = 0</td>
+  <td>max(F1 − F2 − K, 0), any K</td>
+</tr>
+<tr>
+  <td>Strike asset</td>
+  <td>F2</td>
+  <td>F2 + K</td>
+</tr>
+<tr>
+  <td>Exact?</td>
+  <td>Yes. F1/F2 is lognormal, so a change of numeraire to asset 2 gives a one-asset Black formula with strike 1</td>
+  <td>No. F2 + K is not lognormal; Kirk pretends it is, with its vol frozen at today's σ2·b</td>
+</tr>
+<tr>
+  <td>Spread vol</td>
+  <td>\(\sqrt{\sigma_1^2 + \sigma_2^2 - 2\rho\sigma_1\sigma_2}\)</td>
+  <td>same with σ2 scaled by \(b = F_2/(F_2+K)\)</td>
+</tr>
+<tr>
+  <td>Deltas</td>
+  <td>DF·N(d1) and −DF·N(d2), exact</td>
+  <td>Same plus a term from the vol moving with F2 (∂σ/∂F2)</td>
+</tr>
+<tr>
+  <td>Where it breaks</td>
+  <td>Nowhere, inside the two-lognormal model</td>
+  <td>K large relative to F2, deep in or out of the money, K &lt; 0 (b &gt; 1)</td>
+</tr>
+<tr>
+  <td>Worked example (TTF 11, JKM 12)</td>
+  <td>K = 0: 1.15</td>
+  <td>K = 1.5: 0.28 (Monte Carlo 0.278)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Kirk with K = 0 gives b = 1, so it is Margrabe. Kirk is Margrabe with the strike folded into asset 2.</li>
+<li>Why b scales σ2: a $1 move in F2 moves F2 + K by $1 but by a smaller percentage, F2/(F2+K) of it. So the percentage vol of the strike asset is σ2·b.</li>
+</ul>
+<h2>4. Price-chooser and hybrid indexation</h2>
+<ul>
+<li><strong>Chooser:</strong> the seller picks the price at an election date, e.g. max(JKM, 12.5%·Brent + 0.5). Write it as the oil formula plus a call: 12.5%·Brent + 0.5 + max(JKM − 12.5%·Brent − 0.5, 0). The seller holds the option; the buyer is short it.</li>
+<li><strong>Kirk inputs:</strong> F1 = JKM forward, F2 = slope × Brent average (12.5% × 80 = 10), K = the constant 0.5. The strike is the constant in the formula, not the intrinsic value.</li>
+<li><strong>Vols:</strong> T is the election date and ρ is JKM vs the Brent average. If the seller elects before both averaging windows open, use the plain forward vols to that date, with no Asian damping (corrected 13 Dec). Damping applies only to fixings that happen before the price is set.</li>
+<li><strong>Example:</strong> JKM 12, F2 10, K 0.5, σ 50% and 30%, T = 0.25. Intrinsic 1.5. At ρ = 0.4: σ ≈ 46.6%, value ≈ 1.96 (Monte Carlo 1.96). At ρ = 0.8: σ ≈ 32.1%, value ≈ 1.70.</li>
+<li><strong>Weighted hybrid</strong> (e.g. 50% JKM + 50% oil formula) is linear: no option, just two forward legs to hedge.</li>
+<li><strong>S-curve:</strong> the kinks form a collar on the Brent average. The seller is short calls above the upper kink and long puts below the lower kink; each kink is an Asian option.</li>
+<li><strong>S-curve worked example</strong> (illustrative): 14% × B + 0.5 for B in $60–90, slope 7% outside. Each kink removes 0.07 of slope:
+P = 0.14·B + 0.5 − 0.07·max(B − 90, 0) + 0.07·max(60 − B, 0).
+B = 3-0-1 average, forward 80, σ 30% damped to 26.5% (window 6 months out, T = 0.75). Black-76: 90 call 3.75 (Δ 0.34), 60 put 0.79 (Δ −0.09). Seller's collar = 0.07 × (0.79 − 3.75) = −0.207/MMBtu (Monte Carlo −0.206), about −$0.70m on 3.4 TBtu. Seller's Brent delta ≈ 0.14 − 0.07×0.34 − 0.07×0.09 ≈ 0.11, not 0.14.
+Price each strike at its own vol from the smile (by moneyness). A balanced S-curve sets L and U so the collar is worth about zero.</li>
+</ul>
+<h2>5. Volume flex is a swing option</h2>
+<ul>
+<li><strong>Setup:</strong> e.g. the buyer may cancel up to 2 of 12 cargoes a year. Each cargo alone is a cancel option (a put on the margin), but they share one budget of rights, so using one now has an opportunity cost later.</li>
+<li><strong>Bounds:</strong> intrinsic (cancel today's worst months; a sort or a linear program) ≤ true value ≤ 12 independent cancel options.</li>
+<li><strong>Dynamic programming:</strong> state = (price, rights left n). Backward from the last cargo: at each date take max(payoff + V(t+1, n−1), V(t+1, n)).</li>
+<li><strong>Least-squares Monte Carlo:</strong> simulate paths, step backward. At date t, for each n, regress the discounted value at t+1 (the later date, already computed) on basis functions of today's price (1, F, F²) to estimate the continuation value C(t, n). Exercise if payoff + C(t, n−1) &gt; C(t, n). Lower bound; duality gives an upper bound.</li>
+<li><strong>Notice period:</strong> cancellation notices go months ahead, so decide on the forward at the notice date, not spot.</li>
+<li><strong>Practice:</strong> margins Jan–Dec +2.0, +1.5, +0.5, −0.3, −0.8, −0.5, +0.2, +0.4, 0.0, +0.6, +1.4, +2.2; cancel up to 2. Intrinsic = cancel May and Jun = <strong>+$1.30/MMBtu</strong> (avoided loss, so positive), × 3.4 TBtu ≈ $4.42m a year. Time value sits in months near zero margin (Sep, Jul, Apr, Aug), which could become the worst two.</li>
+</ul>
+<h2>6. A US offtake is a monthly strip of cancel options</h2>
+<ul>
+<li><strong>What you pay:</strong> 115% × HH plus a fixed liquefaction fee. The fee is owed even if the cargo is cancelled, so it's sunk: it sits in the deal NPV, not in the option or its strike.</li>
+<li><strong>The right:</strong> cancel a cargo with notice (around 60 days). Lift if netback − 1.15·HH − shipping and variable costs &gt; 0. Lifting = call on that spread = forward margin + put; the put is the cancel right.</li>
+<li><strong>Pricing:</strong> Kirk per month, with F1 = destination netback, F2 = 1.15·HH, K = shipping and variable costs, T = the notice date (not delivery).</li>
+<li><strong>Independent or not:</strong> if every cargo can be cancelled, the strip is a sum of independent options. A cap on cancellations makes it a swing option (section 5).</li>
+<li><strong>Example:</strong> TTF netback 11, 1.15·HH = 4.60, K = 3.00, fee 2.50, vols 45% and 40%, ρ = 0.25, T = 0.5.<ul>
+<li>Intrinsic margin 11 − 4.60 − 3.00 = 3.40. Net of the fee 0.90. Cancel right intrinsic 0.</li>
+<li>Kirk: b = 0.605, σ ≈ 45.5%, d1 = 1.31, call ≈ 3.58 (Monte Carlo 3.59). Cancel right = 3.58 − 3.40 ≈ 0.18. Cargo net of fee ≈ 1.08.</li>
+</ul>
+</li>
+<li><strong>Where the time value is:</strong> months near break-even (summers in loose years) and far tenors where σ√T is large. Lower long-dated vols (Samuelson) and discounting temper the far end, so it's not simply the last month.</li>
+</ul>
+<h2>Formula reminders</h2>
+<p><strong>Black–Scholes (spot):</strong></p>
+<p>$$C = S\,N(d_1) - K e^{-rT} N(d_2),\quad P = K e^{-rT} N(-d_2) - S\,N(-d_1),\quad d_1 = \frac{\ln(S/K) + (r + \tfrac12\sigma^2)T}{\sigma\sqrt{T}}$$</p>
+<p><strong>Black-76 (futures):</strong> a future costs nothing to hold, so it has no drift and r leaves d1. Same as BSM with S = F·e^(−rT).</p>
+<p>$$C = e^{-rT}\left[F N(d_1) - K N(d_2)\right],\quad d_1 = \frac{\ln(F/K) + \tfrac12\sigma^2 T}{\sigma\sqrt{T}}$$</p>
+<h2>Next</h2>
+<ul>
+<li>A step-by-step least-squares Monte Carlo example (2 cancel rights, 6 cargoes).</li>
+<li>Samuelson vol, correlation and extending the curve past liquid tenors.</li>
+<li>Greeks, hedging and valuation reserves.</li>
+<li>Pricing Asian options by moment matching or simulation.</li>
+</ul>
+
+  </div>
+</article>
+
+
+<footer>
+  <div class="container">
+    <p>
+      <span class="lang-en">Li Shuai · notes from real work, dated and revised. Figures are generated, not drawn.</span>
+      <span class="lang-cn">李帅 · 来自实际工作的笔记，注明日期并持续修订。图表由脚本生成，非手工绘制。</span>
+    </p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  if (localStorage.getItem('theme') === 'light') root.classList.add('light');
+  if (localStorage.getItem('lang') === 'cn') root.classList.add('cn');
+
+  document.getElementById('theme-toggle').addEventListener('click', function () {
+    var mode = root.classList.contains('light') ? 'dark' : 'light';
+    root.classList.toggle('light');
+    localStorage.setItem('theme', mode);
+  });
+  document.getElementById('lang-toggle').addEventListener('click', function () {
+    var lang = root.classList.contains('cn') ? 'en' : 'cn';
+    root.classList.toggle('cn');
+    localStorage.setItem('lang', lang);
+  });
+
+  // Diagrams are normally baked to SVG at build time. This path only runs if a
+  // note still carries a live ```mermaid block.
+  //
+  // document.fonts.ready is load-bearing: mermaid sizes each node box by
+  // measuring its label, and this page loads a webfont with display=swap. Render
+  // before the swap lands and every box is measured in the fallback font, then
+  // redrawn in a wider one — labels overflow and get clipped. Measure only once
+  // the real metrics are final.
+  if (document.querySelector('pre.mermaid')) {
+    import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')
+      .then(function (m) {
+        return document.fonts.ready.then(function () {
+          m.default.initialize({
+            startOnLoad: true,
+            theme: root.classList.contains('light') ? 'neutral' : 'dark'
+          });
+        });
+      })
+      .catch(function () { /* diagram stays readable as source */ });
+  }
+
+  document.querySelectorAll('.prose table').forEach(function (t) {
+    var w = document.createElement('div');
+    w.className = 'table-wrap';
+    t.parentNode.insertBefore(w, t);
+    w.appendChild(t);
+  });
+})();
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {delimiters:[
+    {left:'$$', right:'$$', display:true},
+    {left:'\\[', right:'\\]', display:true},
+    {left:'\\(', right:'\\)', display:false}
+  ], throwOnError:false});"></script>
+</body>
